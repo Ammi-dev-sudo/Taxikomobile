@@ -9,8 +9,10 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Image
 } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import styles from '../styles/screens/AuthStyles';
 
 export default function AuthScreen({ route, navigation }) {
   const { role } = route.params; // Récupère 'client' ou 'chauffeur'
@@ -65,7 +67,13 @@ export default function AuthScreen({ route, navigation }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.container}
     >
+     
       <View style={styles.formContainer}>
+         <Image 
+                  source={require('../../assets/images/Logo_taxiko.png')} 
+                  style={styles.logoSmall}
+                  resizeMode="contain"
+                />
         <Text style={styles.roleBadge}>{role.toUpperCase()} MODE</Text>
         <Text style={styles.header}>
           {isLogin ? "Connexion" : "Créer un compte"}
@@ -136,36 +144,3 @@ export default function AuthScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
-  formContainer: { flex: 1, justifyContent: "center", padding: 30 },
-  roleBadge: {
-    color: "#CCFF00",
-    fontWeight: "bold",
-    letterSpacing: 2,
-    marginBottom: 5,
-  },
-  header: { color: "#FFF", fontSize: 36, fontWeight: "bold", marginBottom: 30 },
-  input: {
-    backgroundColor: "#1A1A1A",
-    color: "#FFF",
-    padding: 18,
-    borderRadius: 12,
-    marginBottom: 15,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: "#333",
-  },
-  mainButton: {
-    backgroundColor: "#CCFF00",
-    padding: 18,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 10,
-    height: 60,
-    justifyContent: "center",
-  },
-  buttonText: { color: "#000", fontSize: 18, fontWeight: "bold" },
-  switchButton: { marginTop: 25, alignItems: "center" },
-  switchText: { color: "#888", fontSize: 14 },
-});

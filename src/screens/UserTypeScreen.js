@@ -1,11 +1,22 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import styles from '../styles/screens/UserTypeStyles';
 
 export default function UserTypeScreen({ navigation }) {
   return (
+    
     <View style={styles.container}>
-      <Text style={styles.title}>Bienvenue sur Taxi-Ko</Text>
+      <View style={styles.logoContainer}>
+        {/* Logo rétréci */}
+        <Image 
+          source={require('../../assets/images/Logo_taxiko.png')} 
+          style={styles.logoSmall}
+          resizeMode="contain"
+        />
+        {/* Texte de bienvenue plus fin et plus petit */}
+        <Text style={styles.welcomeTextSmall}>Bienvenue sur TaxiKo</Text>
+      </View>
       <Text style={styles.subtitle}>Choisissez votre mode d'utilisation pour 2035</Text>
 
       <View style={styles.cardContainer}>
@@ -31,18 +42,3 @@ export default function UserTypeScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  title: { color: '#FFF', fontSize: 32, fontWeight: 'bold', marginBottom: 10 },
-  subtitle: { color: '#888', fontSize: 16, textAlign: 'center', marginBottom: 40 },
-  cardContainer: { width: '100%', gap: 20 },
-  modeCard: { 
-    backgroundColor: '#1A1A1A', 
-    padding: 30, 
-    borderRadius: 20, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: '#333' 
-  },
-  modeText: { color: '#FFF', fontSize: 18, fontWeight: '600', marginTop: 10 }
-});

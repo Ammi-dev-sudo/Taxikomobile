@@ -2,15 +2,17 @@ import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 
 // Import de tes écrans
-import UserTypeScreen from './screens/UserTypeScreen';
-import AuthScreen from './screens/AuthScreen';
-import HomeScreen from './screens/HomeScreen'; 
-import MapScreen from './screens/MapScreen';
-import DriverAccountScreen from './screens/DriverAccountScreen';
+import UserTypeScreen from './src/screens/UserTypeScreen';
+import AuthScreen from './src/screens/AuthScreen';
+import HomeScreen from './src/screens/HomeScreen'; 
+import MapScreen from './src/screens/MapScreen';
+import DriverAccountScreen from './src/screens/DriverAccountScreen';
 // AJOUTE CET IMPORT :
-import DriverDashboard from './screens/DriverDashboard'; 
-import HistoryScreen from './screens/HistoryScreen'; // Importe ta nouvelle page
-import ChatScreen from './screens/ChatScreen';       // Importe ta page de chat
+import DriverDashboard from './src/screens/DriverDashboard'; 
+import HistoryScreen from './src/screens/HistoryScreen'; // Importe ta nouvelle page
+import ChatScreen from './src/screens/ChatScreen';       // Importe ta page de chat
+import DriverHistoryScreen from './src/screens/DriverHistoryScreen';
+import DriverChatScreen from './src/screens/DriverChatScreen';
 const Stack = createStackNavigator();
 
 export default function AppContent() {
@@ -31,7 +33,8 @@ export default function AppContent() {
       <Stack.Screen name="DriverDashboard" component={DriverDashboard} />
       <Stack.Screen name="History" component={HistoryScreen} /> 
         <Stack.Screen name="Chat" component={ChatScreen} />
-      
+      <Stack.Screen name="DriverHistory" component={DriverHistoryScreen} />
+<Stack.Screen name="DriverChat" component={DriverChatScreen} />
     </Stack.Navigator>
   );
 }

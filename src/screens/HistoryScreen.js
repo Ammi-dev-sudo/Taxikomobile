@@ -3,6 +3,8 @@ import { StyleSheet, View, Text, TouchableOpacity, FlatList, ActivityIndicator, 
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
+import styles from '../styles/screens/HistoryStyles';
+
 
 export default function HistoryScreen() {
   const navigation = useNavigation();
@@ -37,7 +39,9 @@ export default function HistoryScreen() {
     // Navigation vers la page Chat avec les paramètres nécessaires
     navigation.navigate('Chat', { 
       rideId: ride.id, 
-      driverEmail: ride.driver_email 
+      driverEmail: ride.driver_email,
+      depart: ride.lieu_depart,
+    destination: ride.destination
     });
   };
 
@@ -114,45 +118,3 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: 50 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 10 },
-  title: { color: '#FFF', fontSize: 24, fontWeight: 'bold', marginLeft: 10 },
-  
-  tabBar: { flexDirection: 'row', paddingHorizontal: 5, marginBottom: 10 },
-  tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
-  activeTabItem: { borderBottomWidth: 2, borderBottomColor: '#CCFF00' },
-  tabLabel: { color: '#666', fontSize: 11, fontWeight: 'bold' },
-  activeTabLabel: { color: '#CCFF00' },
-
-  listContainer: { padding: 20 },
-  rideCard: { 
-    backgroundColor: '#111', 
-    borderRadius: 20, 
-    padding: 18, 
-    marginBottom: 15, 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#222'
-  },
-  rideInfo: { flex: 1 },
-  locationText: { color: '#FFF', fontSize: 13, fontWeight: '500' },
-  dateText: { color: '#555', fontSize: 11, marginTop: 8 },
-  
-  chatBtn: { 
-    backgroundColor: '#CCFF00', 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingVertical: 8,
-    paddingHorizontal: 12, 
-    borderRadius: 12 
-  },
-  chatBtnText: { color: '#000', fontWeight: 'bold', marginLeft: 5, fontSize: 12 },
-  
-  statusBadge: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  statusText: { fontSize: 10, fontWeight: 'bold' },
-  
-  emptyText: { color: '#444', textAlign: 'center', marginTop: 100, fontSize: 13 }
-});

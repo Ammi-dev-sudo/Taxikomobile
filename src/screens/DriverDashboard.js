@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import styles from '../styles/screens/DriverDashboardStyles';
 
 export default function DriverDashboard({ navigation }) {
   const [isOnline, setIsOnline] = useState(false);
@@ -20,13 +21,12 @@ export default function DriverDashboard({ navigation }) {
 
   const API_URL = "http://192.168.1.69:3000";
 
-  // 1. Charger les données au montage et configurer le rafraîchissement
   useEffect(() => {
     loadProfile();
     let interval;
     if (isOnline) {
       fetchRequests();
-      interval = setInterval(fetchRequests, 5000); // Polling toutes les 5s si en ligne
+      interval = setInterval(fetchRequests, 5000); 
     } else {
       setRequests([]);
     }
@@ -38,7 +38,6 @@ export default function DriverDashboard({ navigation }) {
     if (name) setDriverName(name);
   };
 
-  // 2. Récupérer les vraies demandes depuis le backend
   const fetchRequests = async () => {
     try {
       const email = await AsyncStorage.getItem('userEmail');
@@ -52,26 +51,34 @@ export default function DriverDashboard({ navigation }) {
     }
   };
 
-  // 3. Gérer l'acceptation ou le refus
-  const handleAction = async (rideId, action) => {
+  const handleAction = async (item, action) => {
     try {
       setLoading(true);
       const response = await fetch(`${API_URL}/api/ride-action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rideId, action })
+        body: JSON.stringify({ rideId: item.id, action })
       });
       
       const data = await response.json();
       
       if (data.success) {
         if (action === 'accept') {
-          Alert.alert("✅ Course Acceptée", "Vous pouvez maintenant contacter le client.");
-          navigation.navigate("Map", { rideId }); // Vers la carte
+          Alert.alert("✅ Course Acceptée", "Calcul de l'itinéraire en cours...");
+          
+          // On navigue vers la carte avec les données de l'item passé en paramètre
+          navigation.navigate("Map", { 
+              rideId: item.id,
+              depart: item.lieu_depart,
+              destination: item.destination 
+          });
         }
-        fetchRequests(); // Rafraîchir la liste
+        fetchRequests();
+      } else {
+        Alert.alert("Info", data.message || "Action impossible");
       }
     } catch (e) {
+      console.error(e);
       Alert.alert("Erreur", "Connexion au serveur impossible");
     } finally {
       setLoading(false);
@@ -83,8 +90,8 @@ export default function DriverDashboard({ navigation }) {
       <View style={styles.requestHeader}>
         <Ionicons name="person-circle" size={40} color="#CCFF00" />
         <View style={{ marginLeft: 10 }}>
-          <Text style={styles.userName}>{item.client_email.split('@')[0]}</Text>
-          <Text style={styles.distanceText}>Nouveau client</Text>
+          <Text style={styles.userName}>{item.client_email ? item.client_email.split('@')[0] : "Client"}</Text>
+          <Text style={styles.distanceText}>Nouveau passager</Text>
         </View>
         <Text style={styles.priceTag}>--- Ar</Text> 
       </View>
@@ -104,15 +111,16 @@ export default function DriverDashboard({ navigation }) {
       <View style={styles.actionButtons}>
         <TouchableOpacity 
           style={styles.declineButton}
-          onPress={() => handleAction(item.id, 'decline')}
+          onPress={() => handleAction(item, 'decline')}
         >
           <Text style={styles.declineText}>Refuser</Text>
         </TouchableOpacity>
+        
         <TouchableOpacity
           style={styles.acceptButton}
-          onPress={() => handleAction(item.id, 'accept')}
+          onPress={() => handleAction(item, 'accept')}
         >
-          <Text style={styles.acceptText}>Accepter</Text>
+          <Text style={styles.acceptText}>Accepter & Voir Trajet</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -120,7 +128,6 @@ export default function DriverDashboard({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Header avec Statut */}
       <View style={styles.header}>
         <View>
           <Text style={styles.welcomeText}>Bonjour, {driverName}</Text>
@@ -145,7 +152,6 @@ export default function DriverDashboard({ navigation }) {
         </View>
       </View>
 
-      {/* Statistiques */}
       <View style={styles.statsContainer}>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>--</Text>
@@ -161,9 +167,18 @@ export default function DriverDashboard({ navigation }) {
         </View>
       </View>
 
-      {/* Liste des demandes */}
       <View style={styles.listSection}>
-        <Text style={styles.sectionTitle}>Demandes réelles</Text>
+        <Text style={styles.sectionTitle}>Demandes de course
+          
+<TouchableOpacity 
+    style={styles.menuItem} 
+    onPress={() => navigation.navigate('DriverHistory')}
+>
+    <Ionicons name="list" size={30} color="#CCFF00" />
+    <Text style={styles.menuText}>Gestion des Courses & Messages</Text>
+</TouchableOpacity>
+        </Text>
+
         {isOnline ? (
           <FlatList
             data={requests}
@@ -188,7 +203,7 @@ export default function DriverDashboard({ navigation }) {
       </View>
 
       {loading && (
-        <View style={styles.overlay}>
+        <View style={localStyles.overlay}>
           <ActivityIndicator size="large" color="#CCFF00" />
         </View>
       )}
@@ -196,37 +211,13 @@ export default function DriverDashboard({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000", paddingTop: 50 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, marginBottom: 25 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 15 },
-  settingsButton: { padding: 5 },
-  welcomeText: { color: "#888", fontSize: 14 },
-  statusText: { color: "#FFF", fontSize: 24, fontWeight: "900" },
-  statsContainer: { flexDirection: "row", backgroundColor: "#111", marginHorizontal: 20, borderRadius: 20, paddingVertical: 15, marginBottom: 25, borderWidth: 1, borderColor: "#222" },
-  statBox: { flex: 1, alignItems: "center" },
-  statValue: { color: "#CCFF00", fontSize: 18, fontWeight: "bold" },
-  statLabel: { color: "#666", fontSize: 11 },
-  listSection: { flex: 1, paddingHorizontal: 20 },
-  sectionTitle: { color: "#FFF", fontSize: 16, fontWeight: "bold", marginBottom: 15, textTransform: 'uppercase', letterSpacing: 1 },
-  requestCard: { backgroundColor: "#111", borderRadius: 20, padding: 15, marginBottom: 15, borderWidth: 1, borderColor: "#222" },
-  requestHeader: { flexDirection: "row", alignItems: "center" },
-  userName: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
-  distanceText: { color: "#CCFF00", fontSize: 12, fontWeight: '600' },
-  priceTag: { marginLeft: "auto", color: "#FFF", fontSize: 16, fontWeight: "bold" },
-  destinationRow: { flexDirection: "row", marginTop: 15, backgroundColor: "#000", padding: 12, borderRadius: 15 },
-  routeLine: { alignItems: 'center', width: 20, justifyContent: 'center' },
-  verticalLine: { width: 1, height: 20, backgroundColor: '#333', marginVertical: 2 },
-  routeDetails: { flex: 1, marginLeft: 10 },
-  routeText: { color: "#EEE", fontSize: 13 },
-  actionButtons: { flexDirection: "row", marginTop: 15, gap: 10 },
-  declineButton: { flex: 1, padding: 14, alignItems: "center" },
-  declineText: { color: "#FF4444", fontWeight: 'bold' },
-  acceptButton: { flex: 2, backgroundColor: "#CCFF00", padding: 14, borderRadius: 12, alignItems: "center" },
-  acceptText: { color: "#000", fontWeight: "900" },
-  offlineView: { flex: 1, justifyContent: "center", alignItems: "center", marginBottom: 100 },
-  offlineText: { color: "#444", textAlign: "center", marginTop: 20, fontSize: 15, lineHeight: 22 },
-  emptyContainer: { alignItems: 'center', marginTop: 40 },
-  emptyText: { color: '#444', marginTop: 10 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center' }
+// Styles additionnels si nécessaires
+const localStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000
+  }
 });
