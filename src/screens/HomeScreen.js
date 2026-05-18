@@ -9,7 +9,8 @@ import {
   Alert, 
   ActivityIndicator,
   Modal,
-  Dimensions
+  Dimensions,
+  TextInput
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -21,43 +22,62 @@ const { width, height } = Dimensions.get('window');
 export default function HomeScreen() {
   const navigation = useNavigation();
   const [drivers, setDrivers] = useState([]);
-  const [quartiers, setQuartiers] = useState([]);
+  const [filteredQuartiers, setFilteredQuartiers] = useState([]); // Résultats retournés par le Trie du serveur
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedDrivers, setSelectedDrivers] = useState([]); 
   const [loading, setLoading] = useState(true);
+  const [searchLoading, setSearchLoading] = useState(false);
   
   const [depart, setDepart] = useState('');
   const [destination, setDestination] = useState('');
 
-  // États pour contrôler la visibilité des listes
   const [showModal, setShowModal] = useState(false);
   const [modalTarget, setModalTarget] = useState(''); // 'depart' ou 'destination'
 
   const API_URL = "http://192.168.1.69:3000";
 
   useEffect(() => { 
-    fetchInitialData(); 
+    fetchDrivers(); 
   }, []);
 
-  const fetchInitialData = async () => {
+  const fetchDrivers = async () => {
     try {
-      const [driversRes, quartiersRes] = await Promise.all([
-        fetch(`${API_URL}/api/available-drivers`),
-        fetch(`${API_URL}/api/quartiers`)
-      ]);
-      const driversData = await driversRes.json();
-      const quartiersData = await quartiersRes.json();
-
+      const res = await fetch(`${API_URL}/api/available-drivers`);
+      const driversData = await res.json();
       if (driversData.success) setDrivers(driversData.drivers);
-      if (quartiersData.success) setQuartiers(quartiersData.list);
     } catch (e) { 
-      console.error("Erreur:", e); 
+      console.error("Erreur drivers:", e); 
     } finally { 
       setLoading(false); 
     }
   };
 
+  // Interroge l'API Trie du backend lors de la saisie textuelle
+  const handleSearchTextChange = async (text) => {
+    setSearchQuery(text);
+    if (text.trim() === '') {
+      setFilteredQuartiers([]);
+      return;
+    }
+
+    setSearchLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/quartiers/search?q=${encodeURIComponent(text)}`);
+      const data = await res.json();
+      if (data.success) {
+        setFilteredQuartiers(data.results);
+      }
+    } catch (e) {
+      console.log("Erreur recherche Trie backend:", e);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
   const openPicker = (target) => {
     setModalTarget(target);
+    setSearchQuery('');
+    setFilteredQuartiers([]); // Commencer vide pour inciter la saisie rapide
     setShowModal(true);
   };
 
@@ -86,33 +106,48 @@ export default function HomeScreen() {
     } catch (e) { Alert.alert("Erreur", "Serveur injoignable"); }
   };
 
+  const handleLogout = async () => {
+    Alert.alert("Déconnexion", "Hivoaka ny kaontinao ve ianao?", [
+      { text: "Tsia" },
+      { text: "Eny", onPress: async () => {
+          await AsyncStorage.clear();
+          navigation.replace("Login");
+      }}
+    ]);
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.topSection}>
         <View style={styles.headerRow}>
-  <View style={styles.logoContainer}>
-    {/* Remplace l'image par ton logo */}
-    <Image
-      source={require('../../assets/images/Logo_taxiko.png')}
-      style={styles.logoImage}
-      resizeMode="contain"
-    />
+          <View style={styles.logoContainer}>
+            <Image
+              source={require('../../assets/images/Logo_taxiko.png')}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
+            <Text style={styles.bigTitle}>Ho aiza ianao?</Text>
+            <Text style={styles.smallSubtitle}>Réservez votre taxi rapidement</Text>
+          </View>
 
-    <Text style={styles.bigTitle}>Ho aiza ianao?</Text>
-    <Text style={styles.smallSubtitle}>Réservez votre taxi rapidement</Text>
-  </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', position: 'absolute', right: 0, top: 10 }}>
+            <TouchableOpacity
+              style={{ padding: 10, backgroundColor: '#1A1A1A', borderRadius: 25, marginRight: 10, borderWidth: 1, borderColor: '#333' }}
+              onPress={() => navigation.navigate('History')}
+            >
+              <Ionicons name="time-outline" size={22} color="#CCFF00" />
+            </TouchableOpacity>
 
-  <TouchableOpacity
-    style={styles.historyBtn}
-    onPress={() => navigation.navigate('History')}
-  >
-    <Ionicons name="time-outline" size={18} color="#CCFF00" />
-    <Text style={styles.historyBtnText}>Historique</Text>
-  </TouchableOpacity>
-</View>
+            <TouchableOpacity
+              style={{ padding: 10, backgroundColor: '#1A1A1A', borderRadius: 25, borderWidth: 1, borderColor: '#333' }}
+              onPress={handleLogout}
+            >
+              <Ionicons name="log-out-outline" size={22} color="#FF4444" />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <View style={styles.searchBox}>
-          {/* BOUTON DEPART */}
           <TouchableOpacity style={styles.inputRow} onPress={() => openPicker('depart')}>
             <Ionicons name="radio-button-on" size={18} color="#CCFF00" />
             <Text style={[styles.inputText, !depart && styles.placeholder]}>
@@ -123,7 +158,6 @@ export default function HomeScreen() {
           
           <View style={styles.line} />
           
-          {/* BOUTON DESTINATION */}
           <TouchableOpacity style={styles.inputRow} onPress={() => openPicker('destination')}>
             <Ionicons name="location" size={18} color="#FF4444" />
             <Text style={[styles.inputText, !destination && styles.placeholder]}>
@@ -161,24 +195,54 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* MODAL POUR CHOISIR LES QUARTIERS */}
+      {/* MODAL DE SELECTION DES LIEUX - TRIE CENTRALISÉ SUR LE BACKEND */}
       <Modal visible={showModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Sélectionner un quartier</Text>
+              <Text style={styles.modalTitle}>
+                {modalTarget === 'depart' ? "Lieu de départ" : "Lieu d'arrivée"}
+              </Text>
               <TouchableOpacity onPress={() => setShowModal(false)}>
                 <Ionicons name="close" size={24} color="#FFF" />
               </TouchableOpacity>
             </View>
+
+            {/* INPUT DE RECHERCHE RAPIDE TEXTUELLE */}
+            <View style={{ flexDirection: 'row', backgroundColor: '#1A1A1A', margin: 15, borderRadius: 8, alignItems: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: '#333' }}>
+              <Ionicons name="search" size={18} color="#CCFF00" style={{ marginRight: 8 }} />
+              <TextInput
+                style={{ flex: 1, color: '#FFF', height: 45, fontSize: 16 }}
+                placeholder="Fiditry ny toerana (Saisie rapide)..."
+                placeholderTextColor="#666"
+                value={searchQuery}
+                onChangeText={handleSearchTextChange}
+                autoCorrect={false}
+              />
+              {searchLoading && <ActivityIndicator color="#CCFF00" style={{ marginRight: 5 }} />}
+              {searchQuery.length > 0 && !searchLoading && (
+                <TouchableOpacity onPress={() => handleSearchTextChange('')}>
+                  <Ionicons name="close-circle" size={18} color="#666" />
+                </TouchableOpacity>
+              )}
+            </View>
+
             <FlatList
-              data={quartiers}
+              data={filteredQuartiers}
               keyExtractor={(item) => item.id.toString()}
+              keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <TouchableOpacity style={styles.quartierItem} onPress={() => selectQuartier(item.nom)}>
                   <Ionicons name="map-outline" size={20} color="#CCFF00" />
                   <Text style={styles.textQuartier}>{item.nom}</Text>
                 </TouchableOpacity>
+              )}
+              ListEmptyComponent={() => (
+                <View style={{ alignItems: 'center', marginTop: 30, paddingHorizontal: 20 }}>
+                  <Text style={{ color: '#555', fontSize: 15, textAlign: 'center' }}>
+                    {searchQuery.trim() === '' ? "Manomboha manoratra fitadiavana toerana..." : "Tsy misy toerana mifanaraka amin'izany."}
+                  </Text>
+                </View>
               )}
             />
           </View>
@@ -193,4 +257,3 @@ export default function HomeScreen() {
     </View>
   );
 }
-

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator, TouchableOpacity, Text } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, TouchableOpacity, Text, Alert } from 'react-native';
 import MapView, { Polyline, Marker, UrlTile } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function MapScreen({ route, navigation }) {
-  const { depart, destination, rideId } = route.params || {};
+  const { depart, destination, rideId, status } = route.params || {};
   
   const [trips, setTrips] = useState(null);
   const [prices, setPrices] = useState({ efficace: 0, moyen: 0 });
   const [loading, setLoading] = useState(true);
+  const [selectedRoute, setSelectedRoute] = useState(null);
 
   const API_URL = "http://192.168.1.69:3000";
 
@@ -20,20 +21,54 @@ export default function MapScreen({ route, navigation }) {
 
   const fetchTrips = async () => {
     try {
-      const url = `${API_URL}/api/calculate-trips?startName=${encodeURIComponent(depart)}&endName=${encodeURIComponent(destination)}&rideId=${rideId}`;
-      const response = await fetch(url);
-      const data = await response.json();
+        const url = `${API_URL}/api/calculate-trips?startName=${encodeURIComponent(depart)}&endName=${encodeURIComponent(destination)}&rideId=${rideId}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        console.log("📊 API Response:", data);  // ← AJOUTER
+        
+        if (data.success) {
+            setTrips(data.routes);
+            setPrices(data.prices);
+            
+            // 🔥 LOGS DE DÉBOGAGE
+            console.log("🗺️ Efficace:", data.routes.efficace?.length, "points");
+            console.log("🗺️ Moyen:", data.routes.moyen?.length, "points");
+            console.log("💰 Prix:", data.prices);
+        }
+    } catch (e) {
+        console.error("❌ Erreur:", e);
+    } finally {
+        setLoading(false);
+    }
+};
+
+  const selectRoute = async (choice) => {
+    try {
+      const price = choice === 1 ? prices.efficace : prices.moyen;
       
+      const res = await fetch(`${API_URL}/api/select-route`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          rideId: rideId, 
+          choiceInt: choice,
+          price: price
+        })
+      });
+      
+      const data = await res.json();
       if (data.success) {
-        setTrips(data.routes);
-        if (data.prices) setPrices(data.prices);
+        setSelectedRoute(choice);
+        Alert.alert("✅ Itinéraire choisi", 
+          `${choice === 1 ? 'Option Efficace' : 'Option Moyen'} - ${price} Ar`);
       }
     } catch (e) {
-      console.error("Erreur calcul itinéraires:", e);
-    } finally {
-      setLoading(false);
+      Alert.alert("Erreur", "Impossible de choisir l'itinéraire");
     }
   };
+
+  const showChoices = status === 'accepte' && !selectedRoute;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -54,8 +89,23 @@ export default function MapScreen({ route, navigation }) {
 
         {trips && (
           <>
-            {trips.moyen && <Polyline coordinates={trips.moyen} strokeColor="#FFA500" strokeWidth={5} />}
-            {trips.efficace && <Polyline coordinates={trips.efficace} strokeColor="#CCFF00" strokeWidth={7} />}
+            {/* 🔥 LIGNE 1 : Option Moyen (Orange) */}
+            {trips.moyen && (
+              <Polyline 
+                coordinates={trips.moyen} 
+                strokeColor="#FFA500" 
+                strokeWidth={5} 
+              />
+            )}
+            
+            {/* 🔥 LIGNE 2 : Option Efficace (Vert) */}
+            {trips.efficace && (
+              <Polyline 
+                coordinates={trips.efficace} 
+                strokeColor="#CCFF00" 
+                strokeWidth={7} 
+              />
+            )}
 
             {trips.efficace && trips.efficace.length > 0 && (
                 <>
@@ -67,17 +117,52 @@ export default function MapScreen({ route, navigation }) {
         )}
       </MapView>
 
-      {!loading && prices.efficace > 0 && (
-        <View style={localStyles.priceContainer}>
-          <TouchableOpacity style={[localStyles.priceCard, { borderLeftColor: '#CCFF00' }]}>
-            <Text style={localStyles.priceLabel}>Rapide (Efficace)</Text>
-            <Text style={localStyles.priceValue}>{prices.efficace} Ar</Text>
-          </TouchableOpacity>
+      {/* 🔥 LÉGENDE DES DEUX LIGNES */}
+      <View style={localStyles.legendContainer}>
+        <View style={localStyles.legendItem}>
+          <View style={[localStyles.legendLine, {backgroundColor: '#CCFF00'}]} />
+          <Text style={localStyles.legendText}>Efficace</Text>
+        </View>
+        <View style={localStyles.legendItem}>
+          <View style={[localStyles.legendLine, {backgroundColor: '#FFA500'}]} />
+          <Text style={localStyles.legendText}>Moyen</Text>
+        </View>
+      </View>
 
-          <TouchableOpacity style={[localStyles.priceCard, { borderLeftColor: '#FFA500' }]}>
-            <Text style={localStyles.priceLabel}>Alternatif</Text>
-            <Text style={localStyles.priceValue}>{prices.moyen} Ar</Text>
+      {/* BOUTONS DE CHOIX */}
+      {showChoices && (
+        <View style={localStyles.choiceContainer}>
+          <TouchableOpacity 
+            style={[localStyles.choiceBtn, {borderColor: '#CCFF00'}]} 
+            onPress={() => selectRoute(1)}
+          >
+            <Text style={localStyles.choiceLabel}>OPTION EFFICACE</Text>
+            <Text style={localStyles.choicePrice}>{prices.efficace} Ar</Text>
           </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[localStyles.choiceBtn, {borderColor: '#FFA500'}]} 
+            onPress={() => selectRoute(2)}
+          >
+            <Text style={localStyles.choiceLabel}>OPTION MOYEN</Text>
+            <Text style={localStyles.choicePrice}>{prices.moyen} Ar</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      
+      {!showChoices && selectedRoute && (
+        <View style={localStyles.infoBar}>
+          <Text style={localStyles.infoText}>
+            Itinéraire {selectedRoute === 1 ? 'Efficace' : 'Moyen'} choisi
+          </Text>
+        </View>
+      )}
+      
+      {status === 'en_cours' && (
+        <View style={[localStyles.infoBar, {backgroundColor: '#00AAFF33'}]}>
+          <Text style={[localStyles.infoText, {color: '#00AAFF'}]}>
+            🚕 Course en cours
+          </Text>
         </View>
       )}
 
@@ -95,9 +180,88 @@ export default function MapScreen({ route, navigation }) {
 }
 
 const localStyles = StyleSheet.create({
-  priceContainer: { position: 'absolute', bottom: 30, left: 15, right: 15, flexDirection: 'row', justifyContent: 'space-between' },
-  priceCard: { backgroundColor: '#1A1A1A', width: '48%', padding: 15, borderRadius: 12, borderLeftWidth: 5, elevation: 10 },
-  priceLabel: { color: '#888', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase' },
-  priceValue: { color: '#FFF', fontSize: 17, fontWeight: 'bold', marginTop: 5 },
-  backButton: { position: 'absolute', top: 50, left: 20, backgroundColor: '#000', padding: 10, borderRadius: 30 }
+  // 🔥 LÉGENDE
+  legendContainer: {
+    position: 'absolute',
+    top: 100,
+    right: 15,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 4,
+  },
+  legendLine: {
+    width: 25,
+    height: 4,
+    marginRight: 10,
+    borderRadius: 2,
+  },
+  legendText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  
+  choiceContainer: { 
+    position: 'absolute', 
+    bottom: 30, 
+    left: 15, 
+    right: 15, 
+    flexDirection: 'row', 
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  choiceBtn: { 
+    backgroundColor: '#1A1A1A', 
+    flex: 1,
+    padding: 15, 
+    borderRadius: 12, 
+    borderLeftWidth: 5, 
+    borderWidth: 2,
+    alignItems: 'center'
+  },
+  choiceLabel: { 
+    color: '#888', 
+    fontSize: 11, 
+    fontWeight: 'bold', 
+    textTransform: 'uppercase' 
+  },
+  choicePrice: { 
+    color: '#FFF', 
+    fontSize: 17, 
+    fontWeight: 'bold', 
+    marginTop: 5 
+  },
+  infoBar: {
+    position: 'absolute',
+    bottom: 30,
+    left: 15,
+    right: 15,
+    backgroundColor: '#CCFF0033',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CCFF00'
+  },
+  infoText: {
+    color: '#CCFF00',
+    fontWeight: 'bold',
+    fontSize: 14
+  },
+  
+  backButton: { 
+    position: 'absolute', 
+    top: 50, 
+    left: 20, 
+    backgroundColor: '#000', 
+    padding: 10, 
+    borderRadius: 30 
+  }
 });

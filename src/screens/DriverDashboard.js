@@ -18,11 +18,30 @@ export default function DriverDashboard({ navigation }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [driverName, setDriverName] = useState("Chauffeur");
+   const [totalRides, setTotalRides] = useState(0);
+  const [totalEarnings, setTotalEarnings] = useState(0);
 
   const API_URL = "http://192.168.1.69:3000";
-
+const loadStats = async () => {
+    try {
+        const email = await AsyncStorage.getItem('userEmail');
+        if (!email) return;
+        
+        const response = await fetch(`${API_URL}/api/driver-stats/${email}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            setTotalRides(data.totalRides || 0);
+            setTotalEarnings(data.totalEarnings || 0);
+            console.log("📊 Stats:", data);
+        }
+    } catch (e) {
+        console.error("Erreur stats:", e);
+    }
+};
   useEffect(() => {
     loadProfile();
+    loadStats();
     let interval;
     if (isOnline) {
       fetchRequests();
@@ -154,7 +173,7 @@ export default function DriverDashboard({ navigation }) {
 
       <View style={styles.statsContainer}>
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>--</Text>
+          <Text style={styles.statValue}>{totalRides}</Text>
           <Text style={styles.statLabel}>Courses</Text>
         </View>
         <View style={[styles.statBox, { borderLeftWidth: 1, borderRightWidth: 1, borderColor: "#333" }]}>
@@ -162,7 +181,7 @@ export default function DriverDashboard({ navigation }) {
           <Text style={styles.statLabel}>Note</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>0</Text>
+          <Text style={styles.statValue}>{totalEarnings} Ar</Text>
           <Text style={styles.statLabel}>Ar Gagné</Text>
         </View>
       </View>

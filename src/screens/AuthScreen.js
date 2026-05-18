@@ -12,6 +12,7 @@ import {
   Image
 } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
 import styles from '../styles/screens/AuthStyles';
 
 export default function AuthScreen({ route, navigation }) {
@@ -69,6 +70,12 @@ export default function AuthScreen({ route, navigation }) {
     >
      
       <View style={styles.formContainer}>
+        <TouchableOpacity 
+                            style={styles.backButton} 
+                            onPress={() => navigation.goBack()}
+                        >
+                            <Ionicons name="chevron-back" size={28} color="#CCFF00" />
+                        </TouchableOpacity>
          <Image 
                   source={require('../../assets/images/Logo_taxiko.png')} 
                   style={styles.logoSmall}

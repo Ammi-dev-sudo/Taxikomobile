@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import styles from '../styles/screens/HistoryStyles';
-
 
 export default function HistoryScreen() {
   const navigation = useNavigation();
@@ -23,9 +22,7 @@ export default function HistoryScreen() {
       const email = await AsyncStorage.getItem('userEmail');
       const response = await fetch(`${API_URL}/api/user-history?email=${email}`);
       const data = await response.json();
-      if (data.success) {
-        setRides(data.rides);
-      }
+      if (data.success) setRides(data.rides);
     } catch (e) {
       console.error(e);
     } finally {
@@ -36,12 +33,11 @@ export default function HistoryScreen() {
   const filteredRides = rides.filter(ride => ride.statut === activeTab);
 
   const openChat = (ride) => {
-    // Navigation vers la page Chat avec les paramètres nécessaires
     navigation.navigate('Chat', { 
       rideId: ride.id, 
       driverEmail: ride.driver_email,
       depart: ride.lieu_depart,
-    destination: ride.destination
+      destination: ride.destination
     });
   };
 
@@ -52,26 +48,41 @@ export default function HistoryScreen() {
         <Ionicons name="arrow-down" size={12} color="#555" style={{ marginLeft: 5 }} />
         <Text style={styles.locationText}>🏁 {item.destination}</Text>
         <Text style={styles.dateText}>Chauffeur : {item.driver_email}</Text>
+        
+        {/* Affichage du prix */}
+        {(item.prix_option_1 > 0 || item.prix_option_2 > 0) && (
+          <Text style={[styles.dateText, { color: '#CCFF00', marginTop: 5 }]}>
+            💰 Prix : {item.choix_itineraire === 1 ? item.prix_option_1 : item.prix_option_2} Ar
+          </Text>
+        )}
       </View>
 
-      {/* BOUTON MESSAGE : Uniquement pour les courses ACCEPTÉES */}
-      {activeTab === 'accepte' && (
+      {/* Bouton Message pour accepte ET en_cours */}
+      {(activeTab === 'accepte' || activeTab === 'en_cours') && (
         <TouchableOpacity style={styles.chatBtn} onPress={() => openChat(item)}>
           <Ionicons name="chatbubble-ellipses" size={20} color="#000" />
           <Text style={styles.chatBtnText}>Message</Text>
         </TouchableOpacity>
       )}
 
-      {/* BADGE POUR LES AUTRES ÉTATS */}
+      {/* Badge Terminé */}
       {activeTab === 'termine' && (
         <View style={[styles.statusBadge, { borderColor: '#CCFF00' }]}>
           <Text style={[styles.statusText, { color: '#CCFF00' }]}>Terminé</Text>
         </View>
       )}
 
+      {/* Badge Annulé */}
       {activeTab === 'annule' && (
         <View style={[styles.statusBadge, { borderColor: '#FF4444' }]}>
           <Text style={[styles.statusText, { color: '#FF4444' }]}>Annulé</Text>
+        </View>
+      )}
+
+      {/* 🔥 Badge En Cours */}
+      {activeTab === 'en_cours' && (
+        <View style={[styles.statusBadge, { borderColor: '#00AAFF' }]}>
+          <Text style={[styles.statusText, { color: '#00AAFF' }]}>En Cours</Text>
         </View>
       )}
     </View>
@@ -86,16 +97,18 @@ export default function HistoryScreen() {
         <Text style={styles.title}>Mes Courses</Text>
       </View>
 
-      {/* SYSTÈME D'ONGLETS AVEC "ANNULÉ" */}
+      {/* Onglets avec en_cours ajouté */}
       <View style={styles.tabBar}>
-        {['en_attente', 'accepte', 'termine', 'annule'].map((tab) => (
+        {['en_attente', 'accepte', 'en_cours', 'termine', 'annule'].map((tab) => (
           <TouchableOpacity 
             key={tab}
             style={[styles.tabItem, activeTab === tab && styles.activeTabItem]}
             onPress={() => setActiveTab(tab)}
           >
             <Text style={[styles.tabLabel, activeTab === tab && styles.activeTabLabel]}>
-              {tab === 'en_attente' ? 'Attente' : tab.toUpperCase()}
+              {tab === 'en_attente' ? 'Attente' : 
+               tab === 'en_cours' ? 'En Cours' : 
+               tab.toUpperCase()}
             </Text>
           </TouchableOpacity>
         ))}
@@ -117,4 +130,3 @@ export default function HistoryScreen() {
     </View>
   );
 }
-

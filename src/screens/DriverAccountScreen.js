@@ -1,214 +1,281 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, Alert, ScrollView, Image, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, Image, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import styles from '../styles/screens/AccountStyles';
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { width } = Dimensions.get('window');
-
-export default function DriverAccountScreen({ navigation }) {
-  const [userData, setUserData] = useState({ nom: '', email: '' });
-  const [vehicleInfo, setVehicleInfo] = useState({ model: '', plate: '', photo: null });
-  
-  const [newModel, setNewModel] = useState('');
-  const [newPlate, setNewPlate] = useState('');
-  const [newPhoto, setNewPhoto] = useState(null);
-  
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-
-  const API_BASE_URL = "http://192.168.1.69:3000";
-
-  useEffect(() => {
-    fetchDriverInfo();
-  }, []);
-
-  const fetchDriverInfo = async () => {
-    try {
-      const email = await AsyncStorage.getItem('userEmail');
-      if (!email) return navigation.replace('Auth');
-
-      const response = await fetch(`${API_BASE_URL}/api/driver-info?email=${email}`);
-      const result = await response.json();
-
-      if (result.success && result.data) {
-        setUserData({ 
-          nom: result.data.nom_complet, 
-          email: result.data.email 
-        });
-        setVehicleInfo({
-          model: result.data.model,
-          plate: result.data.license_plate,
-          photo: result.data.vehicle_photo // URL relative venant du serveur
-        });
-        setNewModel(result.data.model || '');
-        setNewPlate(result.data.license_plate || '');
-      } else {
-        Alert.alert("Erreur", "Profil chauffeur introuvable.");
-      }
-    } catch (e) {
-      Alert.alert("Erreur", "Serveur injoignable.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [16, 9],
-      quality: 0.7,
-    });
-    if (!result.canceled) {
-      setNewPhoto(result.assets[0].uri);
-    }
-  };
-
-  const handleUpdate = async () => {
-    if (!newModel || !newPlate) return Alert.alert("Erreur", "Veuillez remplir les champs");
+export default function DriverAccountScreen({ route, navigation }) {
+    const { rideId } = route.params || {}; 
     
-    setUploading(true);
-    try {
-      const email = await AsyncStorage.getItem('userEmail');
-      const formData = new FormData();
-      formData.append('email', email);
-      formData.append('model', newModel);
-      formData.append('license_plate', newPlate);
+    // États du Profil
+    const [driverName, setDriverName] = useState("");
+    const [myEmail, setMyEmail] = useState('');
+    const [carMarque, setCarMarque] = useState("");
+    const [carPlaque, setCarPlaque] = useState("");
+    const [photo, setPhoto] = useState(null);
+    const [saving, setSaving] = useState(false);
 
-      if (newPhoto) {
-        const filename = newPhoto.split('/').pop();
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : `image`;
-        formData.append('photo', { uri: newPhoto, name: filename, type });
-      }
+    // États du Chat & Compteur
+    const [messages, setMessages] = useState([]);
+    const [text, setText] = useState('');
+    const [rideStatus, setRideStatus] = useState('');
+    const [elapsedTime, setElapsedTime] = useState("00:00");
+    const [currentPrice, setCurrentPrice] = useState(0);
+    const API_URL = "http://192.168.1.69:3000";
 
-      const response = await fetch(`${API_BASE_URL}/api/update-vehicle`, {
-        method: 'POST',
-        body: formData,
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+    useEffect(() => {
+        const init = async () => {
+            const email = await AsyncStorage.getItem('userEmail');
+            const name = await AsyncStorage.getItem('userName');
+            setMyEmail(email || '');
+            setDriverName(name || "Chauffeur");
+            if (email) {
+                loadVehicleInfo(email);
+            }
+        };
+        init();
 
-      const resJson = await response.json();
-      if (resJson.success) {
-        Alert.alert("Succès", "Informations mises à jour !");
-        setNewPhoto(null);
-        fetchDriverInfo(); 
-      }
-    } catch (e) {
-      Alert.alert("Erreur", "Échec de la mise à jour.");
-    } finally {
-      setUploading(false);
-    }
-  };
+        // SÉCURITÉ : On ne lance les requêtes de course que si rideId est valide
+        if (rideId && rideId !== "undefined") {
+            fetchMessages();
+            checkRideStatus();
+            const interval = setInterval(() => {
+                fetchMessages();
+                checkRideStatus();
+            }, 3000);
+            return () => clearInterval(interval);
+        }
+    }, [rideId]);
 
-  if (loading) return (
-    <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-      <ActivityIndicator color="#CCFF00" size="large" />
-    </View>
-  );
+    const loadVehicleInfo = async (email) => {
+        try {
+            const res = await fetch(`${API_URL}/api/vehicle/${email}`);
+            const data = await res.json();
+            if (data.success && data.vehicle) {
+                setCarMarque(data.vehicle.model || "");
+                setCarPlaque(data.vehicle.license_plate || "");
+                if (data.vehicle.vehicle_photo) {
+                    setPhoto(`${API_URL}${data.vehicle.vehicle_photo}`);
+                }
+            }
+        } catch (e) {
+            console.log("Erreur lors du chargement du véhicule :", e);
+        }
+    };
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 50 }}>
-      {/* HEADER */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 25, paddingTop: 50 }}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#CCFF00" />
-        </TouchableOpacity>
-        <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: 'bold', marginLeft: 15 }}>Mon Compte</Text>
-      </View>
+    const pickImage = async () => {
+        const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permissionResult.granted) {
+            Alert.alert("Fidirana nolavina", "Mila alalana hidirana amin'ny sary ny fampiharana.");
+            return;
+        }
 
-      {/* PROFIL */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 25, marginBottom: 20 }}>
-        <View style={{ backgroundColor: '#1A1A1A', padding: 15, borderRadius: 50, marginRight: 15 }}>
-          <Ionicons name="person" size={30} color="#CCFF00" />
-        </View>
-        <View>
-          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' }}>{userData.nom}</Text>
-          <Text style={{ color: '#888', fontSize: 14 }}>{userData.email}</Text>
-        </View>
-      </View>
+        const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [4, 3],
+            quality: 0.7,
+        });
 
-      <View style={{ height: 1, backgroundColor: '#222', marginHorizontal: 25, marginBottom: 25 }} />
+        if (!result.canceled && result.assets.length > 0) {
+            setPhoto(result.assets[0].uri);
+        }
+    };
 
-      {/* SECTION VÉHICULE ACTUEL */}
-      <View style={{ paddingHorizontal: 25 }}>
-        <Text style={{ color: '#CCFF00', fontSize: 12, fontWeight: 'bold', letterSpacing: 1, marginBottom: 15 }}>VÉHICULE ACTUEL</Text>
-        
-        {/* Affichage de la photo actuelle récupérée du serveur */}
-        <View style={{ backgroundColor: '#111', borderRadius: 20, overflow: 'hidden', marginBottom: 20, borderWidth: 1, borderColor: '#222' }}>
-          {vehicleInfo.photo ? (
-            <Image 
-              source={{ uri: `${API_BASE_URL}${vehicleInfo.photo}` }} 
-              style={{ width: '100%', height: 180, resizeMode: 'cover' }} 
-            />
-          ) : (
-            <View style={{ width: '100%', height: 120, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0A0A0A' }}>
-              <Ionicons name="car-outline" size={50} color="#222" />
-              <Text style={{ color: '#444', fontSize: 12, marginTop: 5 }}>Aucune photo enregistrée</Text>
-            </View>
-          )}
-          
-          <View style={{ padding: 15 }}>
-            <Text style={{ color: '#888', fontSize: 13 }}>Modèle : <Text style={{ color: '#FFF', fontWeight: 'bold' }}>{vehicleInfo.model || '---'}</Text></Text>
-            <Text style={{ color: '#888', fontSize: 13, marginTop: 8 }}>Plaque : <Text style={{ color: '#FFF', fontWeight: 'bold' }}>{vehicleInfo.plate || '---'}</Text></Text>
-          </View>
-        </View>
+    const updateCarInfo = async () => {
+        if (!carMarque.trim() || !carPlaque.trim()) {
+            Alert.alert("Fampitandremana", "Fenoy tsara ny marque sy ny plaque.");
+            return;
+        }
 
-        {/* FORMULAIRE DE MODIFICATION */}
-        <Text style={{ color: '#CCFF00', fontSize: 12, fontWeight: 'bold', marginTop: 10, marginBottom: 15 }}>MODIFIER LES INFORMATIONS</Text>
+        setSaving(true);
+        try {
+            const formData = new FormData();
+            formData.append('email', myEmail);
+            formData.append('model', carMarque);
+            formData.append('plate', carPlaque);
 
-        <TouchableOpacity style={styles.photoPicker} onPress={pickImage}>
-          {newPhoto ? (
-            <Image source={{ uri: newPhoto }} style={styles.previewImg} />
-          ) : (
-            <View style={{ alignItems: 'center' }}>
-              <Ionicons name="camera" size={40} color="#333" />
-              <Text style={{ color: '#666', marginTop: 10, fontSize: 12 }}>Changer la photo du véhicule</Text>
-            </View>
-          )}
-        </TouchableOpacity>
+            if (photo && !photo.startsWith('http')) {
+                const filename = photo.split('/').pop();
+                const match = /\.(\w+)$/.exec(filename);
+                const type = match ? `image/${match[1]}` : `image`;
+                formData.append('photo', { uri: photo, name: filename, type });
+            }
 
-        <View style={styles.inputGroup}>
-          <Text style={{ color: '#666', marginBottom: 8, fontSize: 12 }}>Modèle du véhicule</Text>
-          <TextInput 
-            style={[styles.input, { color: '#FFF' }]} 
-            value={newModel}
-            onChangeText={setNewModel}
-            placeholderTextColor="#444"
-          />
-        </View>
+            const res = await fetch(`${API_URL}/api/vehicle`, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Content-Type': 'multipart/form-data',
+                },
+            });
 
-        <View style={styles.inputGroup}>
-          <Text style={{ color: '#666', marginBottom: 8, fontSize: 12 }}>Numéro de Plaque</Text>
-          <TextInput 
-            style={[styles.input, { color: '#FFF' }]} 
-            value={newPlate}
-            onChangeText={setNewPlate}
-            placeholderTextColor="#444"
-          />
-        </View>
+            const data = await res.json();
+            if (data.success) {
+                Alert.alert("Succès", "Voatahiry tam-pahombiazana ny mombamomba ny fiara!");
+                if (data.photoUrl) setPhoto(`${API_URL}${data.photoUrl}`);
+            } else {
+                Alert.alert("Erreur", data.message);
+            }
+        } catch (e) {
+            Alert.alert("Erreur", "Tsy tafa ny fifandraisana amin'ny mpizara.");
+            console.log(e);
+        } finally {
+            setSaving(false);
+        }
+    };
 
-        <TouchableOpacity style={styles.saveButton} onPress={handleUpdate} disabled={uploading}>
-          {uploading ? (
-            <ActivityIndicator color="#000" />
-          ) : (
-            <Text style={{ color: '#000', fontWeight: 'bold' }}>ENREGISTRER LES CHANGEMENTS</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+    const handleLogout = async () => {
+        Alert.alert("Déconnexion", "Hivoaka ny kaontinao ve ianao?", [
+            { text: "Tsia" },
+            { text: "Eny", onPress: async () => {
+                await AsyncStorage.clear();
+                navigation.replace("UserType");
+            }}
+        ]);
+    };
 
-      <TouchableOpacity 
-        style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 40, paddingBottom: 20 }}
-        onPress={async () => {
-          await AsyncStorage.clear();
-          navigation.reset({ index: 0, routes: [{ name: 'UserType' }] });
-        }}
-      >
-        <Ionicons name="power" size={20} color="#FF4444" />
-        <Text style={{ color: '#FF4444', marginLeft: 10, fontWeight: 'bold' }}>Se déconnecter</Text>
-      </TouchableOpacity>
-    </ScrollView>
-  );
+    const checkRideStatus = async () => {
+        if (!rideId || rideId === "undefined") return;
+        try {
+            const res = await fetch(`${API_URL}/api/ride-status/${rideId}`);
+            const data = await res.json();
+            if (data.success && data.ride) {
+                setRideStatus(data.ride.statut);
+                if (data.ride.heure_debut && data.ride.statut !== 'termine') {
+                    const start = new Date(data.ride.heure_debut).getTime();
+                    const diff = Math.floor((new Date().getTime() - start) / 1000);
+                    const mins = Math.floor(diff / 60);
+                    const secs = diff % 60;
+                    setElapsedTime(`${mins < 10 ? '0' + mins : mins}:${secs < 10 ? '0' + secs : secs}`);
+                    setCurrentPrice(Math.ceil((diff / 60) * 200)); 
+                }
+            }
+        } catch (e) { console.log(e); }
+    };
+
+    const fetchMessages = async () => {
+        if (!rideId || rideId === "undefined") return;
+        try {
+            const res = await fetch(`${API_URL}/api/messages/${rideId}`);
+            const data = await res.json();
+            if (data.success) setMessages(data.messages);
+        } catch (e) { console.log(e); }
+    };
+
+    const sendMsg = async () => {
+        if (!text.trim() || !rideId || rideId === "undefined") return;
+        await fetch(`${API_URL}/api/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ride_id: rideId, sender_email: myEmail, text: text })
+        });
+        setText('');
+        fetchMessages();
+    };
+
+    return (
+        <SafeAreaView style={styles.container}>
+            {rideId ? (
+                /* --- MODE COURSE ACTIVE (CHAT & COMPTEUR) --- */
+                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+                    <View style={styles.counterHeader}>
+                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIcon}>
+                            <Ionicons name="arrow-back" size={24} color="#CCFF00" />
+                        </TouchableOpacity>
+                        <Text style={styles.timerText}>{elapsedTime}</Text>
+                        <Text style={styles.priceText}>{currentPrice} Ar</Text>
+                    </View>
+                    
+                    <FlatList 
+                        data={messages}
+                        keyExtractor={(item, index) => index.toString()}
+                        renderItem={({ item }) => (
+                            <View style={[styles.bubble, item.sender_email === myEmail ? styles.driver : styles.client]}>
+                                <Text style={{ color: item.sender_email === myEmail ? '#000' : '#FFF' }}>{item.text}</Text>
+                            </View>
+                        )}
+                    />
+                    
+                    <View style={styles.inputArea}>
+                        <TextInput style={styles.inputField} value={text} onChangeText={setText} placeholder="Hafatra..." placeholderTextColor="#666" />
+                        <TouchableOpacity onPress={sendMsg} style={styles.sendIcon}>
+                            <Ionicons name="send" size={24} color="#000" />
+                        </TouchableOpacity>
+                    </View>
+                </KeyboardAvoidingView>
+            ) : (
+                /* --- MODE PROFIL (MODIFICATIONS & DECONNEXION) --- */
+                <ScrollView contentContainerStyle={styles.scrollContainer}>
+                    <TouchableOpacity 
+                                            style={styles.backButton} 
+                                            onPress={() => navigation.goBack()}
+                                        >
+                                            <Ionicons name="chevron-back" size={28} color="#CCFF00" />
+                                        </TouchableOpacity>
+                    <View style={styles.profileHeader}>
+                        
+                        <TouchableOpacity style={styles.imageContainer} onPress={pickImage}>
+                            <Image 
+                                source={{ uri: photo || "https://via.placeholder.com/150" }} 
+                                style={styles.profileImg} 
+                            />
+                            <View style={styles.editBadge}><Ionicons name="camera" size={20} color="#000" /></View>
+                        </TouchableOpacity>
+                        <Text style={styles.driverNameText}>{driverName}</Text>
+                        <Text style={{ color: '#666', fontSize: 14 }}>{myEmail}</Text>
+                    </View>
+
+                    <View style={styles.formCard}>
+                        <Text style={styles.label}>Marque ny fiara</Text>
+                        <TextInput style={styles.input} value={carMarque} onChangeText={setCarMarque} placeholder="Marque..." placeholderTextColor="#444" />
+                        
+                        <Text style={styles.label}>Plaque d'immatriculation</Text>
+                        <TextInput style={styles.input} value={carPlaque} onChangeText={setCarPlaque} placeholder="Plaque..." placeholderTextColor="#444" />
+
+                        <TouchableOpacity style={styles.saveBtn} onPress={updateCarInfo} disabled={saving}>
+                            {saving ? (
+                                <ActivityIndicator color="#000" />
+                            ) : (
+                                <Text style={styles.saveBtnText}>HOTEHIRIZANA</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+                        <Ionicons name="log-out-outline" size={24} color="#FF4444" />
+                        <Text style={styles.logoutText}>Hivoaka (Déconnexion)</Text>
+                    </TouchableOpacity>
+                </ScrollView>
+            )}
+        </SafeAreaView>
+    );
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: '#000' },
+    scrollContainer: { padding: 20 },
+    profileHeader: { alignItems: 'center', marginVertical: 20 },
+    imageContainer: { width: 120, height: 120, position: 'relative' },
+    profileImg: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#CCFF00', backgroundColor: '#222' },
+    editBadge: { position: 'absolute', bottom: 0, right: 0, backgroundColor: '#CCFF00', padding: 8, borderRadius: 20 },
+    driverNameText: { color: '#FFF', fontSize: 24, fontWeight: 'bold', marginTop: 15 },
+    formCard: { backgroundColor: '#111', padding: 20, borderRadius: 15, marginTop: 10 },
+    label: { color: '#CCFF00', marginBottom: 5, fontSize: 13, fontWeight: 'bold' },
+    input: { backgroundColor: '#1A1A1A', padding: 12, borderRadius: 8, marginBottom: 20, color: '#FFF', fontSize: 16 },
+    saveBtn: { backgroundColor: '#CCFF00', padding: 15, borderRadius: 8, alignItems: 'center', height: 50, justifyContent: 'center' },
+    saveBtnText: { fontWeight: 'bold', color: '#000', fontSize: 16 },
+    logoutBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 40, padding: 15 },
+    logoutText: { color: '#FF4444', fontWeight: 'bold', marginLeft: 10, fontSize: 16 },
+    counterHeader: { backgroundColor: '#111', padding: 20, alignItems: 'center', borderBottomWidth: 1, borderColor: '#CCFF00' },
+    backIcon: { position: 'absolute', left: 20, top: 25 },
+    timerText: { color: '#CCFF00', fontSize: 35, fontWeight: 'bold' },
+    priceText: { color: '#FFF' },
+    bubble: { padding: 12, margin: 8, borderRadius: 15, maxWidth: '80%' },
+    client: { backgroundColor: '#333', alignSelf: 'flex-start' },
+    driver: { backgroundColor: '#CCFF00', alignSelf: 'flex-end' },
+    inputArea: { flexDirection: 'row', padding: 10, alignItems: 'center', backgroundColor: '#111' },
+    inputField: { flex: 1, color: '#FFF', backgroundColor: '#222', borderRadius: 25, paddingHorizontal: 15, height: 45, marginRight: 10 },
+    sendIcon: { backgroundColor: '#CCFF00', padding: 10, borderRadius: 25 }
+});
