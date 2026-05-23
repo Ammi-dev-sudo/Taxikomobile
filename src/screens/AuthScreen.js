@@ -13,28 +13,36 @@ import {
 } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../hooks/useLanguage';
 import styles from '../styles/screens/AuthStyles';
 
 export default function AuthScreen({ route, navigation }) {
-  const { role } = route.params; // Récupère 'client' ou 'chauffeur'
+  const { role } = route.params;
+  const { t, language } = useLanguage();
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  // États pour les champs du formulaire
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
 
+  const getModeText = () => {
+    if (role === 'client') {
+      return t('clientMode');
+    } else {
+      return t('driverMode');
+    }
+  };
+
   const handleAuth = async () => {
     if (!email || !password) {
-      Alert.alert("Erreur", "Champs requis");
+      Alert.alert(t('error'), t('requiredFields'));
       return;
     }
     setLoading(true);
 
-    // ADRESSE IP DU SERVEUR NODE
-    const API_URL = "http://192.168.1.69:3000"; // Vérifiez votre IP
+    const API_URL = "http://192.168.1.69:3000";
     const endpoint = isLogin ? "/api/login" : "/api/register";
 
     try {
@@ -42,8 +50,8 @@ export default function AuthScreen({ route, navigation }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          isLogin 
-            ? { email, password, role } 
+          isLogin
+            ? { email, password, role }
             : { nom: fullName, email, phone, password, role }
         ),
       });
@@ -52,12 +60,13 @@ export default function AuthScreen({ route, navigation }) {
       if (result.success) {
         Alert.alert("Succès", result.message);
         await AsyncStorage.setItem('userEmail', email);
+        await AsyncStorage.setItem('appLanguage', language);
         navigation.replace(role === "client" ? "Home" : "DriverDashboard");
       } else {
-        Alert.alert("Échec", result.message);
+        Alert.alert(t('error'), result.message);
       }
     } catch (error) {
-      Alert.alert("Erreur", "Serveur Node.js injoignable");
+      Alert.alert(t('error'), "Serveur Node.js injoignable");
     } finally {
       setLoading(false);
     }
@@ -68,27 +77,26 @@ export default function AuthScreen({ route, navigation }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.container}
     >
-     
       <View style={styles.formContainer}>
-        <TouchableOpacity 
-                            style={styles.backButton} 
-                            onPress={() => navigation.goBack()}
-                        >
-                            <Ionicons name="chevron-back" size={28} color="#CCFF00" />
-                        </TouchableOpacity>
-         <Image 
-                  source={require('../../assets/images/Logo_taxiko.png')} 
-                  style={styles.logoSmall}
-                  resizeMode="contain"
-                />
-        <Text style={styles.roleBadge}>{role.toUpperCase()} MODE</Text>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="chevron-back" size={28} color="#CCFF00" />
+        </TouchableOpacity>
+        <Image
+          source={require('../../assets/images/Logo_taxiko.png')}
+          style={styles.logoSmall}
+          resizeMode="contain"
+        />
+        <Text style={styles.roleBadge}>{getModeText()}</Text>
         <Text style={styles.header}>
-          {isLogin ? "Connexion" : "Créer un compte"}
+          {isLogin ? t('connexion') : t('createAccount')}
         </Text>
 
         {!isLogin && (
           <TextInput
-            placeholder="Nom complet"
+            placeholder={t('fullName')}
             placeholderTextColor="#666"
             style={styles.input}
             onChangeText={setFullName}
@@ -96,7 +104,7 @@ export default function AuthScreen({ route, navigation }) {
         )}
 
         <TextInput
-          placeholder="Email"
+          placeholder={t('email')}
           placeholderTextColor="#666"
           style={styles.input}
           keyboardType="email-address"
@@ -106,7 +114,7 @@ export default function AuthScreen({ route, navigation }) {
 
         {!isLogin && (
           <TextInput
-            placeholder="Téléphone"
+            placeholder={t('phone')}
             placeholderTextColor="#666"
             style={styles.input}
             keyboardType="phone-pad"
@@ -115,7 +123,7 @@ export default function AuthScreen({ route, navigation }) {
         )}
 
         <TextInput
-          placeholder="Mot de passe"
+          placeholder={t('password')}
           placeholderTextColor="#666"
           style={styles.input}
           secureTextEntry
@@ -131,7 +139,7 @@ export default function AuthScreen({ route, navigation }) {
             <ActivityIndicator color="#000" />
           ) : (
             <Text style={styles.buttonText}>
-              {isLogin ? "Se connecter" : "S'inscrire"}
+              {isLogin ? t('login') : t('register')}
             </Text>
           )}
         </TouchableOpacity>
@@ -141,9 +149,7 @@ export default function AuthScreen({ route, navigation }) {
           style={styles.switchButton}
         >
           <Text style={styles.switchText}>
-            {isLogin
-              ? "Nouveau ici ? Créez un compte"
-              : "Déjà inscrit ? Connectez-vous"}
+            {isLogin ? t('newUser') : t('alreadyRegistered')}
           </Text>
         </TouchableOpacity>
       </View>

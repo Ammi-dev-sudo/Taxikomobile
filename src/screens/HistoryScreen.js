@@ -3,10 +3,12 @@ import { View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
+import { useLanguage } from '../hooks/useLanguage';
 import styles from '../styles/screens/HistoryStyles';
 
 export default function HistoryScreen() {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('en_attente'); 
@@ -49,7 +51,6 @@ export default function HistoryScreen() {
         <Text style={styles.locationText}>🏁 {item.destination}</Text>
         <Text style={styles.dateText}>Chauffeur : {item.driver_email}</Text>
         
-        {/* Affichage du prix */}
         {(item.prix_option_1 > 0 || item.prix_option_2 > 0) && (
           <Text style={[styles.dateText, { color: '#CCFF00', marginTop: 5 }]}>
             💰 Prix : {item.choix_itineraire === 1 ? item.prix_option_1 : item.prix_option_2} Ar
@@ -57,7 +58,6 @@ export default function HistoryScreen() {
         )}
       </View>
 
-      {/* Bouton Message pour accepte ET en_cours */}
       {(activeTab === 'accepte' || activeTab === 'en_cours') && (
         <TouchableOpacity style={styles.chatBtn} onPress={() => openChat(item)}>
           <Ionicons name="chatbubble-ellipses" size={20} color="#000" />
@@ -65,24 +65,21 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Badge Terminé */}
       {activeTab === 'termine' && (
         <View style={[styles.statusBadge, { borderColor: '#CCFF00' }]}>
-          <Text style={[styles.statusText, { color: '#CCFF00' }]}>Terminé</Text>
+          <Text style={[styles.statusText, { color: '#CCFF00' }]}>{t('statusFinished')}</Text>
         </View>
       )}
 
-      {/* Badge Annulé */}
       {activeTab === 'annule' && (
         <View style={[styles.statusBadge, { borderColor: '#FF4444' }]}>
-          <Text style={[styles.statusText, { color: '#FF4444' }]}>Annulé</Text>
+          <Text style={[styles.statusText, { color: '#FF4444' }]}>{t('statusCancelled')}</Text>
         </View>
       )}
 
-      {/* 🔥 Badge En Cours */}
       {activeTab === 'en_cours' && (
         <View style={[styles.statusBadge, { borderColor: '#00AAFF' }]}>
-          <Text style={[styles.statusText, { color: '#00AAFF' }]}>En Cours</Text>
+          <Text style={[styles.statusText, { color: '#00AAFF' }]}>{t('statusInProgress')}</Text>
         </View>
       )}
     </View>
@@ -94,10 +91,9 @@ export default function HistoryScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#CCFF00" />
         </TouchableOpacity>
-        <Text style={styles.title}>Mes Courses</Text>
+        <Text style={styles.title}>{t('myCourses')}</Text>
       </View>
 
-      {/* Onglets avec en_cours ajouté */}
       <View style={styles.tabBar}>
         {['en_attente', 'accepte', 'en_cours', 'termine', 'annule'].map((tab) => (
           <TouchableOpacity 
@@ -106,9 +102,11 @@ export default function HistoryScreen() {
             onPress={() => setActiveTab(tab)}
           >
             <Text style={[styles.tabLabel, activeTab === tab && styles.activeTabLabel]}>
-              {tab === 'en_attente' ? 'Attente' : 
-               tab === 'en_cours' ? 'En Cours' : 
-               tab.toUpperCase()}
+              {tab === 'en_attente' ? t('statusWaiting') : 
+               tab === 'accepte' ? t('statusAccepted') :
+               tab === 'en_cours' ? t('statusInProgress') : 
+               tab === 'termine' ? t('statusFinished') :
+               t('statusCancelled')}
             </Text>
           </TouchableOpacity>
         ))}
@@ -122,7 +120,7 @@ export default function HistoryScreen() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderRideItem}
           contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={<Text style={styles.emptyText}>Aucune course dans cette catégorie.</Text>}
+          ListEmptyComponent={<Text style={styles.emptyText}>{t('noRide')}</Text>}
           onRefresh={fetchHistory}
           refreshing={loading}
         />

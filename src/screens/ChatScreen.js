@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Text, TextInput, TouchableOpacity, FlatList, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useLanguage } from '../hooks/useLanguage'; // Ajout de ton hook
 
 export default function ChatScreen({ route, navigation }) {
+  const { t } = useLanguage(); // Utilisation de la traduction
   const { rideId, depart, destination } = route.params || {};
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
@@ -12,7 +14,7 @@ export default function ChatScreen({ route, navigation }) {
   const [rideStatus, setRideStatus] = useState('');
   const [elapsedTime, setElapsedTime] = useState("00:00");
   const [currentPrice, setCurrentPrice] = useState(0);
-  const [selectedRoute, setSelectedRoute] = useState(null); // 🔥 NOUVEAU
+  const [selectedRoute, setSelectedRoute] = useState(null);
 
   const API_URL = "http://192.168.1.69:3000";
   const TARIF_MIN = 200;
@@ -56,11 +58,17 @@ export default function ChatScreen({ route, navigation }) {
     if (!rideId) return;
     const response = await fetch(`${API_URL}/api/messages/${rideId}`);
     const data = await response.json();
-    if (data.success) setMessages(data.messages);
+    if (data.success) {
+      setMessages(data.messages);
+    }
   };
 
   const sendMessage = async () => {
     if (!inputText.trim()) return;
+    if (rideStatus === 'annule') {
+      Alert.alert("⚠️", t('rideCancelled'));
+      return;
+    }
     await fetch(`${API_URL}/api/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -70,101 +78,52 @@ export default function ChatScreen({ route, navigation }) {
     fetchMessages();
   };
 
-  // 🔥 NOUVEAU : Naviguer vers MapScreen
   const openMap = () => {
-    navigation.navigate('Map', {
-      rideId: rideId,
-      depart: depart,
-      destination: destination,
-      status: rideStatus  // Passer le statut actuel
-    });
+    navigation.navigate('Map', { rideId, depart, destination, status: rideStatus });
   };
 
-  // 🔥 NOUVEAU : Choisir un itinéraire directement
   const selectRoute = async (choice) => {
     try {
-        // 🔥 PAS BESOIN DE PRIX - juste le choix
-        console.log("🔍 selectRoute:", { choice, rideId });
-        
         const res = await fetch(`${API_URL}/api/select-route`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                rideId: rideId, 
-                choiceInt: choice
-                // PAS DE 'price' ici
-            })
+            body: JSON.stringify({ rideId, choiceInt: choice })
         });
-        
         const data = await res.json();
-        console.log("📥 Réponse:", data);
-        
         if (data.success) {
             setSelectedRoute(choice);
-            
-            // Message automatique au chauffeur
-            const routeName = choice === 1 ? "Efficace" : "Moyen";
-            const autoMessage = `🗺️ J'ai choisi l'itinéraire ${routeName}`;
+            const routeName = choice === 1 ? t('routeEfficient') : t('routeMedium');
+            const autoMessage = `${t('routeSelectedPrefix')} ${routeName}`;
             
             await fetch(`${API_URL}/api/messages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ride_id: rideId,
-                    sender_email: myEmail,
-                    text: autoMessage
-                })
+                body: JSON.stringify({ ride_id: rideId, sender_email: myEmail, text: autoMessage })
             });
-            
-            Alert.alert("✅ Itinéraire choisi", routeName);
-        } else {
-            Alert.alert("Erreur", data.error || data.message || "Échec");
+            Alert.alert("✅", routeName);
         }
-    } catch (e) {
-        console.log("❌ Erreur:", e);
-        Alert.alert("Erreur", "Impossible de choisir: " + e.message);
-    }
-};
+    } catch (e) { Alert.alert("Erreur", e.message); }
+  };
 
   const renderHeader = () => (
     <View style={styles.counterBox}>
       <Text style={styles.timerText}>{elapsedTime}</Text>
       <Text style={styles.priceText}>{currentPrice} Ar</Text>
-      <Text style={{color: '#888', fontSize: 12}}>
-        {rideStatus === 'en_cours' ? 'Course en cours' : 
-         rideStatus === 'accepte' ? 'Course acceptée' : 
-         rideStatus === 'termine' ? 'Course terminée' : 'En attente'}
-      </Text>
       
-      {/* 🔥 BOUTON VOIR ITINÉRAIRE — TOUJOURS VISIBLE */}
       <TouchableOpacity style={styles.mapBtn} onPress={openMap}>
         <Ionicons name="map" size={20} color="#000" />
-        <Text style={styles.mapBtnText}>Voir Itinéraire</Text>
+        <Text style={styles.mapBtnText}>{t('viewRoute')}</Text>
       </TouchableOpacity>
       
-      {/* 🔥 BOUTONS CHOIX — VISIBLE SEULEMENT SI 'accepte' */}
       {rideStatus === 'accepte' && (
         <View style={styles.choiceRow}>
-          <TouchableOpacity 
-            style={[styles.choiceBtn, selectedRoute === 1 && styles.choiceBtnActive]} 
-            onPress={() => selectRoute(1)}
-          >
-            <Text style={styles.choiceText}>Option Efficace</Text>
+          <TouchableOpacity style={[styles.choiceBtn, selectedRoute === 1 && styles.choiceBtnActive]} onPress={() => selectRoute(1)}>
+            <Text style={styles.choiceText}>{t('routeEfficient')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.choiceBtn, selectedRoute === 2 && styles.choiceBtnActive]} 
-            onPress={() => selectRoute(2)}
-          >
-            <Text style={styles.choiceText}>Option Moyen</Text>
+          <TouchableOpacity style={[styles.choiceBtn, selectedRoute === 2 && styles.choiceBtnActive]} onPress={() => selectRoute(2)}>
+            <Text style={styles.choiceText}>{t('routeMedium')}</Text>
           </TouchableOpacity>
         </View>
-      )}
-      
-      {/* Message si déjà choisi */}
-      {selectedRoute && rideStatus !== 'accepte' && (
-        <Text style={styles.selectedText}>
-          Itinéraire {selectedRoute === 1 ? 'Efficace' : 'Moyen'} choisi
-        </Text>
       )}
     </View>
   );
@@ -175,7 +134,7 @@ export default function ChatScreen({ route, navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#CCFF00" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Trajet Taxi-Ko</Text>
+        <Text style={styles.headerTitle}>{t('messageTitle')}</Text>
       </View>
       
       <FlatList
@@ -191,7 +150,7 @@ export default function ChatScreen({ route, navigation }) {
 
       {rideStatus !== 'termine' && (
         <View style={styles.inputContainer}>
-          <TextInput style={styles.input} value={inputText} onChangeText={setInputText} placeholder="Message..." placeholderTextColor="#666" />
+          <TextInput style={styles.input} value={inputText} onChangeText={setInputText} placeholder={t('messagePlaceholder')} placeholderTextColor="#666" />
           <TouchableOpacity onPress={sendMessage}>
             <Ionicons name="send" size={28} color="#CCFF00" />
           </TouchableOpacity>

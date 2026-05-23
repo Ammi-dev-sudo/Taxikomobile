@@ -12,17 +12,21 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import styles from '../styles/screens/DriverDashboardStyles';
+import { useLanguage } from '../hooks/useLanguage';
 
 export default function DriverDashboard({ navigation }) {
   const [isOnline, setIsOnline] = useState(false);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [driverName, setDriverName] = useState("Chauffeur");
-   const [totalRides, setTotalRides] = useState(0);
+  const [totalRides, setTotalRides] = useState(0);
   const [totalEarnings, setTotalEarnings] = useState(0);
+  
+  const { t } = useLanguage();
 
   const API_URL = "http://192.168.1.69:3000";
-const loadStats = async () => {
+
+  const loadStats = async () => {
     try {
         const email = await AsyncStorage.getItem('userEmail');
         if (!email) return;
@@ -33,12 +37,12 @@ const loadStats = async () => {
         if (data.success) {
             setTotalRides(data.totalRides || 0);
             setTotalEarnings(data.totalEarnings || 0);
-            console.log("📊 Stats:", data);
         }
     } catch (e) {
         console.error("Erreur stats:", e);
     }
-};
+  };
+
   useEffect(() => {
     loadProfile();
     loadStats();
@@ -83,9 +87,7 @@ const loadStats = async () => {
       
       if (data.success) {
         if (action === 'accept') {
-          Alert.alert("✅ Course Acceptée", "Calcul de l'itinéraire en cours...");
-          
-          // On navigue vers la carte avec les données de l'item passé en paramètre
+          Alert.alert(t('statusAccepted'), t('calculatingRoute'));
           navigation.navigate("Map", { 
               rideId: item.id,
               depart: item.lieu_depart,
@@ -97,7 +99,6 @@ const loadStats = async () => {
         Alert.alert("Info", data.message || "Action impossible");
       }
     } catch (e) {
-      console.error(e);
       Alert.alert("Erreur", "Connexion au serveur impossible");
     } finally {
       setLoading(false);
@@ -110,9 +111,8 @@ const loadStats = async () => {
         <Ionicons name="person-circle" size={40} color="#CCFF00" />
         <View style={{ marginLeft: 10 }}>
           <Text style={styles.userName}>{item.client_email ? item.client_email.split('@')[0] : "Client"}</Text>
-          <Text style={styles.distanceText}>Nouveau passager</Text>
+          <Text style={styles.distanceText}>{t('newPassenger')}</Text>
         </View>
-        <Text style={styles.priceTag}>--- Ar</Text> 
       </View>
 
       <View style={styles.destinationRow}>
@@ -122,8 +122,8 @@ const loadStats = async () => {
             <Ionicons name="location" size={16} color="#FF4444" />
         </View>
         <View style={styles.routeDetails}>
-            <Text style={styles.routeText} numberOfLines={1}>De: {item.lieu_depart}</Text>
-            <Text style={[styles.routeText, {marginTop: 8}]} numberOfLines={1}>Vers: {item.destination}</Text>
+            <Text style={styles.routeText} numberOfLines={1}>{t('from')}: {item.lieu_depart}</Text>
+            <Text style={[styles.routeText, {marginTop: 8}]} numberOfLines={1}>{t('to')}: {item.destination}</Text>
         </View>
       </View>
 
@@ -132,14 +132,14 @@ const loadStats = async () => {
           style={styles.declineButton}
           onPress={() => handleAction(item, 'decline')}
         >
-          <Text style={styles.declineText}>Refuser</Text>
+          <Text style={styles.declineText}>{t('refuse')}</Text>
         </TouchableOpacity>
         
         <TouchableOpacity
           style={styles.acceptButton}
           onPress={() => handleAction(item, 'accept')}
         >
-          <Text style={styles.acceptText}>Accepter & Voir Trajet</Text>
+          <Text style={styles.acceptText}>{t('acceptAndSee')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -149,9 +149,9 @@ const loadStats = async () => {
     <View style={styles.container}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.welcomeText}>Bonjour, {driverName}</Text>
+          <Text style={styles.welcomeText}>{t('helloDriver')}, {driverName}</Text>
           <Text style={styles.statusText}>
-            {isOnline ? "EN LIGNE" : "HORS LIGNE"}
+            {isOnline ? t('online') : t('offline')}
           </Text>
         </View>
 
@@ -174,29 +174,27 @@ const loadStats = async () => {
       <View style={styles.statsContainer}>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{totalRides}</Text>
-          <Text style={styles.statLabel}>Courses</Text>
+          <Text style={styles.statLabel}>{t('ride')}</Text>
         </View>
         <View style={[styles.statBox, { borderLeftWidth: 1, borderRightWidth: 1, borderColor: "#333" }]}>
           <Text style={styles.statValue}>5.0</Text>
-          <Text style={styles.statLabel}>Note</Text>
+          <Text style={styles.statLabel}>{t('note')}</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{totalEarnings} Ar</Text>
-          <Text style={styles.statLabel}>Ar Gagné</Text>
+          <Text style={styles.statLabel}>{t('earnings')}</Text>
         </View>
       </View>
 
       <View style={styles.listSection}>
-        <Text style={styles.sectionTitle}>Demandes de course
-          
-<TouchableOpacity 
-    style={styles.menuItem} 
-    onPress={() => navigation.navigate('DriverHistory')}
->
-    <Ionicons name="list" size={30} color="#CCFF00" />
-    <Text style={styles.menuText}>Gestion des Courses & Messages</Text>
-</TouchableOpacity>
-        </Text>
+        <Text style={styles.sectionTitle}>{t('rideRequest')}</Text>
+        <TouchableOpacity 
+            style={styles.menuItem} 
+            onPress={() => navigation.navigate('DriverHistory')}
+        >
+            <Ionicons name="list" size={30} color="#CCFF00" />
+            <Text style={styles.menuText}>{t('gestionCourses')}</Text>
+        </TouchableOpacity>
 
         {isOnline ? (
           <FlatList
@@ -207,16 +205,14 @@ const loadStats = async () => {
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <ActivityIndicator color="#CCFF00" size="small" />
-                <Text style={styles.emptyText}>Recherche de passagers...</Text>
+                <Text style={styles.emptyText}>{t('searchPassengers')}</Text>
               </View>
             }
           />
         ) : (
           <View style={styles.offlineView}>
             <Ionicons name="moon" size={80} color="#1A1A1A" />
-            <Text style={styles.offlineText}>
-              Vous ne recevez aucune demande{"\n"}tant que vous êtes hors ligne.
-            </Text>
+            <Text style={styles.offlineText}>{t('offlineText')}</Text>
           </View>
         )}
       </View>
@@ -230,7 +226,6 @@ const loadStats = async () => {
   );
 }
 
-// Styles additionnels si nécessaires
 const localStyles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,

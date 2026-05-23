@@ -1,44 +1,74 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLanguage } from '../hooks/useLanguage';
 import styles from '../styles/screens/UserTypeStyles';
 
 export default function UserTypeScreen({ navigation }) {
+  const { language, changeLanguage, t } = useLanguage();
+
   return (
-    
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.scrollContainer} style={styles.container}>
+      <View style={styles.languageContainer}>
+        <TouchableOpacity
+          style={[
+            styles.languageButton,
+            language === 'fr' && styles.languageButtonActive
+          ]}
+          onPress={() => changeLanguage('fr')}
+        >
+          <Text style={[
+            styles.languageButtonText,
+            language === 'fr' && styles.languageButtonTextActive
+          ]}>
+            {t('langFr')}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.languageButton,
+            language === 'mg' && styles.languageButtonActive
+          ]}
+          onPress={() => changeLanguage('mg')}
+        >
+          <Text style={[
+            styles.languageButtonText,
+            language === 'mg' && styles.languageButtonTextActive
+          ]}>
+            {t('langMg')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.logoContainer}>
-        {/* Logo rétréci */}
-        <Image 
-          source={require('../../assets/images/Logo_taxiko.png')} 
+        <Image
+          source={require('../../assets/images/Logo_taxiko.png')}
           style={styles.logoSmall}
           resizeMode="contain"
         />
-        {/* Texte de bienvenue plus fin et plus petit */}
-        <Text style={styles.welcomeTextSmall}>Bienvenue sur TaxiKo</Text>
+        <Text style={styles.welcomeTextSmall}>{t('welcome')}</Text>
       </View>
-      <Text style={styles.subtitle}>Choisissez votre mode d'utilisation pour 2035</Text>
+      <Text style={styles.subtitle}>{t('subtitle')}</Text>
 
       <View style={styles.cardContainer}>
-        {/* Mode Client */}
-        <TouchableOpacity 
-          style={styles.modeCard} 
+        <TouchableOpacity
+          style={styles.modeCard}
           onPress={() => navigation.navigate('Login', { role: 'client' })}
         >
-          <MaterialCommunityIcons name="account" size={50} color="#CCFF00" />
-          <Text style={styles.modeText}>Je suis un Passager</Text>
+          <MaterialCommunityIcons name="account" size={45} color="#CCFF00" />
+          <Text style={styles.modeText}>{t('passenger')}</Text>
         </TouchableOpacity>
 
-        {/* Mode Chauffeur */}
-        <TouchableOpacity 
-          style={styles.modeCard} 
+        <TouchableOpacity
+          style={styles.modeCard}
           onPress={() => navigation.navigate('Login', { role: 'chauffeur' })}
         >
-          <MaterialCommunityIcons name="steering" size={50} color="#CCFF00" />
-          <Text style={styles.modeText}>Je suis un Chauffeur</Text>
+          <MaterialCommunityIcons name="steering" size={45} color="#CCFF00" />
+          <Text style={styles.modeText}>{t('driver')}</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, SafeAreaView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useLanguage } from '../hooks/useLanguage';
 
 export default function DriverChatScreen({ route, navigation }) {
+    const { t } = useLanguage();
     const params = route.params || {};
     const rideId = params.rideId || params.id;
 
@@ -61,18 +63,21 @@ export default function DriverChatScreen({ route, navigation }) {
     const checkStatus = async () => {
         const numericId = parseInt(rideId, 10);
         if (!numericId || isNaN(numericId)) return;
+        
         try {
             const res = await fetch(`${API_URL}/api/ride-status/${numericId}`);
             const data = await res.json();
+            
             if (data.success && data.ride) {
                 setRideStatus(data.ride.statut);
+                
                 if (data.ride.heure_debut && data.ride.statut === 'en_cours') {
                     const start = new Date(data.ride.heure_debut).getTime();
                     const diff = Math.floor((new Date().getTime() - start) / 1000);
                     const mins = Math.floor(diff / 60);
                     const secs = diff % 60;
                     setElapsedTime(`${mins < 10 ? '0' + mins : mins}:${secs < 10 ? '0' + secs : secs}`);
-                    setCurrentPrice(Math.ceil((diff / 60) * 200)); 
+                    setCurrentPrice(diff * 50); 
                 }
             }
         } catch (e) { console.log("Erreur statut:", e); }
@@ -84,15 +89,14 @@ export default function DriverChatScreen({ route, navigation }) {
         try {
             const res = await fetch(`${API_URL}/api/messages/${numericId}`);
             const data = await res.json();
-            if (data.success) setMessages(data.messages);
+            if (data.success) {
+                setMessages(data.messages);
+            }
         } catch (e) { console.log("Erreur messages:", e); }
     };
 
     const openMap = () => {
-        if (!rideInfo.depart || !rideInfo.destination) {
-            Alert.alert("Info", "Itinéraire non disponible");
-            return;
-        }
+        if (!rideInfo.depart || !rideInfo.destination) return;
         navigation.navigate('Map', {
             rideId: rideId,
             depart: rideInfo.depart,
@@ -104,36 +108,24 @@ export default function DriverChatScreen({ route, navigation }) {
 
     const handleAction = async (action) => {
         const numericRideId = parseInt(rideId, 10);
-        if (!numericRideId || isNaN(numericRideId)) {
-            Alert.alert("Erreur", `ID invalide: ${rideId}`);
-            return;
-        }
         const endpoint = action === 'en_cours' ? '/api/start-ride' : '/api/update-ride-status';
-        const body = JSON.stringify({ rideId: numericRideId, newStatus: action });
         try {
             const res = await fetch(`${API_URL}${endpoint}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: body
+                body: JSON.stringify({ rideId: numericRideId, newStatus: action })
             });
             const data = await res.json();
             if (data.success) {
                 setRideStatus(action); 
-                if (action === 'termine') {
-                    Alert.alert("Course terminée", "Succès !");
-                    navigation.navigate("DriverDashboard");
-                }
-            } else {
-                Alert.alert("Erreur", data.error || "Échec");
+                if (action === 'termine') navigation.navigate("DriverDashboard");
             }
-        } catch (e) {
-            Alert.alert("Erreur réseau", e.message);
-        }
+        } catch (e) { Alert.alert("Erreur", e.message); }
     };
 
     const sendMsg = async () => {
         const numericId = parseInt(rideId, 10);
-        if (!text.trim() || !numericId || isNaN(numericId)) return;
+        if (!text.trim() || !numericId) return;
         try {
             await fetch(`${API_URL}/api/messages`, {
                 method: 'POST',
@@ -149,15 +141,11 @@ export default function DriverChatScreen({ route, navigation }) {
         <SafeAreaView style={styles.container}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
                 
-                {/* 🔥 HEADER AVEC BOUTON RETOUR */}
                 <View style={styles.header}>
-                    <TouchableOpacity 
-                        style={styles.backButton} 
-                        onPress={() => navigation.goBack()}
-                    >
+                    <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
                         <Ionicons name="chevron-back" size={28} color="#CCFF00" />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>Course </Text>
+                    <Text style={styles.headerTitle}>{t('chatTitle')}</Text>
                     <View style={styles.headerRight} />
                 </View>
 
@@ -167,37 +155,19 @@ export default function DriverChatScreen({ route, navigation }) {
 
                     <TouchableOpacity style={styles.mapBtn} onPress={openMap}>
                         <Ionicons name="map" size={20} color="#000" />
-                        <Text style={styles.mapBtnText}>Voir Itinéraire</Text>
+                        <Text style={styles.mapBtnText}>{t('viewRoute')}</Text>
                     </TouchableOpacity>
-
-                    {(rideInfo.depart && rideInfo.destination) && (
-                        <View style={styles.routeInfo}>
-                            <Text style={styles.routeText} numberOfLines={1}>
-                                📍 {rideInfo.depart} → 🏁 {rideInfo.destination}
-                            </Text>
-                            {rideInfo.choix_itineraire && (
-                                <Text style={styles.choiceText}>
-                                    Choix: {rideInfo.choix_itineraire === 1 ? 'Efficace' : 'Moyen'}
-                                </Text>
-                            )}
-                        </View>
-                    )}
 
                     <View style={styles.btnRow}>
                         {(!rideStatus || rideStatus === 'accepte') && (
                             <TouchableOpacity style={styles.startBtn} onPress={() => handleAction('en_cours')}>
-                                <Text style={styles.btnText}>DÉMARRER LA COURSE</Text>
+                                <Text style={styles.btnText}>{t('startRide')}</Text>
                             </TouchableOpacity>
                         )}
                         {rideStatus === 'en_cours' && (
                             <TouchableOpacity style={styles.stopBtn} onPress={() => handleAction('termine')}>
-                                <Text style={styles.btnText}>TERMINER (STOP)</Text>
+                                <Text style={styles.btnText}>{t('finishRide')}</Text>
                             </TouchableOpacity>
-                        )}
-                        {rideStatus === 'termine' && (
-                            <View style={styles.statusBadge}>
-                                <Text style={styles.btnText}>COURSE TERMINÉE</Text>
-                            </View>
                         )}
                     </View>
                 </View>
@@ -207,9 +177,7 @@ export default function DriverChatScreen({ route, navigation }) {
                     keyExtractor={(item, index) => index.toString()}
                     renderItem={({ item }) => (
                         <View style={[styles.bubble, item.sender_email === myEmail ? styles.driver : styles.client]}>
-                            <Text style={{ color: item.sender_email === myEmail ? '#000' : '#FFF' }}>
-                                {item.text}
-                            </Text>
+                            <Text style={{ color: item.sender_email === myEmail ? '#000' : '#FFF' }}>{item.text}</Text>
                         </View>
                     )}
                 />
@@ -219,7 +187,7 @@ export default function DriverChatScreen({ route, navigation }) {
                         style={styles.input} 
                         value={text} 
                         onChangeText={setText} 
-                        placeholder="Hafatra..." 
+                        placeholder={t('messagePlaceholder')} 
                         placeholderTextColor="#666" 
                     />
                     <TouchableOpacity onPress={sendMsg} style={styles.sendIcon}>

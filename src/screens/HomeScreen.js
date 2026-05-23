@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  FlatList, 
-  Image, 
-  Alert, 
+import {
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  FlatList,
+  Image,
+  Alert,
   ActivityIndicator,
   Modal,
   Dimensions,
@@ -15,29 +15,31 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
+import { useLanguage } from '../hooks/useLanguage';
 import styles from '../styles/screens/HomeStyles';
 
 const { width, height } = Dimensions.get('window');
 
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const [drivers, setDrivers] = useState([]);
-  const [filteredQuartiers, setFilteredQuartiers] = useState([]); // Résultats retournés par le Trie du serveur
+  const [filteredQuartiers, setFilteredQuartiers] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDrivers, setSelectedDrivers] = useState([]); 
+  const [selectedDrivers, setSelectedDrivers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
-  
+
   const [depart, setDepart] = useState('');
   const [destination, setDestination] = useState('');
 
   const [showModal, setShowModal] = useState(false);
-  const [modalTarget, setModalTarget] = useState(''); // 'depart' ou 'destination'
+  const [modalTarget, setModalTarget] = useState('');
 
   const API_URL = "http://192.168.1.69:3000";
 
-  useEffect(() => { 
-    fetchDrivers(); 
+  useEffect(() => {
+    fetchDrivers();
   }, []);
 
   const fetchDrivers = async () => {
@@ -45,14 +47,13 @@ export default function HomeScreen() {
       const res = await fetch(`${API_URL}/api/available-drivers`);
       const driversData = await res.json();
       if (driversData.success) setDrivers(driversData.drivers);
-    } catch (e) { 
-      console.error("Erreur drivers:", e); 
-    } finally { 
-      setLoading(false); 
+    } catch (e) {
+      console.error("Erreur drivers:", e);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Interroge l'API Trie du backend lors de la saisie textuelle
   const handleSearchTextChange = async (text) => {
     setSearchQuery(text);
     if (text.trim() === '') {
@@ -77,7 +78,7 @@ export default function HomeScreen() {
   const openPicker = (target) => {
     setModalTarget(target);
     setSearchQuery('');
-    setFilteredQuartiers([]); // Commencer vide pour inciter la saisie rapide
+    setFilteredQuartiers([]);
     setShowModal(true);
   };
 
@@ -107,11 +108,11 @@ export default function HomeScreen() {
   };
 
   const handleLogout = async () => {
-    Alert.alert("Déconnexion", "Hivoaka ny kaontinao ve ianao?", [
-      { text: "Tsia" },
-      { text: "Eny", onPress: async () => {
-          await AsyncStorage.clear();
-          navigation.replace("Login");
+    Alert.alert(t('logoutTitle'), t('logoutMessage'), [
+      { text: t('no'), style: "cancel" },
+      { text: t('yes'), onPress: async () => {
+        await AsyncStorage.clear();
+        navigation.replace("UserType"); 
       }}
     ]);
   };
@@ -126,8 +127,8 @@ export default function HomeScreen() {
               style={styles.logoImage}
               resizeMode="contain"
             />
-            <Text style={styles.bigTitle}>Ho aiza ianao?</Text>
-            <Text style={styles.smallSubtitle}>Réservez votre taxi rapidement</Text>
+            <Text style={styles.bigTitle}>{t('whereAreYou')}</Text>
+            <Text style={styles.smallSubtitle}>{t('reserveQuickly')}</Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', position: 'absolute', right: 0, top: 10 }}>
@@ -151,25 +152,25 @@ export default function HomeScreen() {
           <TouchableOpacity style={styles.inputRow} onPress={() => openPicker('depart')}>
             <Ionicons name="radio-button-on" size={18} color="#CCFF00" />
             <Text style={[styles.inputText, !depart && styles.placeholder]}>
-              {depart || "Point de départ"}
+              {depart || t('pointDepart')}
             </Text>
             <Ionicons name="chevron-down" size={18} color="#555" />
           </TouchableOpacity>
-          
+
           <View style={styles.line} />
-          
+
           <TouchableOpacity style={styles.inputRow} onPress={() => openPicker('destination')}>
             <Ionicons name="location" size={18} color="#FF4444" />
             <Text style={[styles.inputText, !destination && styles.placeholder]}>
-              {destination || "Point d'arrivée"}
+              {destination || t('pointArrivee')}
             </Text>
             <Ionicons name="chevron-down" size={18} color="#555" />
           </TouchableOpacity>
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>CHAUFFEURS DISPONIBLES</Text>
-      
+      <Text style={styles.sectionTitle}>{t('chauffeurDisponible')}</Text>
+
       {loading ? <ActivityIndicator color="#CCFF00" /> : (
         <FlatList
           data={drivers}
@@ -180,8 +181,8 @@ export default function HomeScreen() {
           renderItem={({ item }) => {
             const isSelected = selectedDrivers.includes(item.email);
             return (
-              <TouchableOpacity 
-                style={[styles.card, isSelected && styles.cardSelected]} 
+              <TouchableOpacity
+                style={[styles.card, isSelected && styles.cardSelected]}
                 onPress={() => setSelectedDrivers(isSelected ? selectedDrivers.filter(e => e !== item.email) : [...selectedDrivers, item.email])}
               >
                 <View style={styles.imageContainer}>
@@ -195,25 +196,23 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* MODAL DE SELECTION DES LIEUX - TRIE CENTRALISÉ SUR LE BACKEND */}
       <Modal visible={showModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {modalTarget === 'depart' ? "Lieu de départ" : "Lieu d'arrivée"}
+                {modalTarget === 'depart' ? t('pointDepart') : t('pointArrivee')}
               </Text>
               <TouchableOpacity onPress={() => setShowModal(false)}>
                 <Ionicons name="close" size={24} color="#FFF" />
               </TouchableOpacity>
             </View>
 
-            {/* INPUT DE RECHERCHE RAPIDE TEXTUELLE */}
             <View style={{ flexDirection: 'row', backgroundColor: '#1A1A1A', margin: 15, borderRadius: 8, alignItems: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: '#333' }}>
               <Ionicons name="search" size={18} color="#CCFF00" style={{ marginRight: 8 }} />
               <TextInput
                 style={{ flex: 1, color: '#FFF', height: 45, fontSize: 16 }}
-                placeholder="Fiditry ny toerana (Saisie rapide)..."
+                placeholder={t('searchQuartier')}
                 placeholderTextColor="#666"
                 value={searchQuery}
                 onChangeText={handleSearchTextChange}
@@ -240,7 +239,7 @@ export default function HomeScreen() {
               ListEmptyComponent={() => (
                 <View style={{ alignItems: 'center', marginTop: 30, paddingHorizontal: 20 }}>
                   <Text style={{ color: '#555', fontSize: 15, textAlign: 'center' }}>
-                    {searchQuery.trim() === '' ? "Manomboha manoratra fitadiavana toerana..." : "Tsy misy toerana mifanaraka amin'izany."}
+                    {searchQuery.trim() === '' ? t('searchPlaceHolder') : t('noPlaceFound')}
                   </Text>
                 </View>
               )}
@@ -251,7 +250,7 @@ export default function HomeScreen() {
 
       {selectedDrivers.length > 0 && (
         <TouchableOpacity style={styles.mainBookBtn} onPress={handleBooking}>
-          <Text style={styles.mainBookBtnText}>RESERVER ({selectedDrivers.length})</Text>
+          <Text style={styles.mainBookBtnText}>{t('reserve')} ({selectedDrivers.length})</Text>
         </TouchableOpacity>
       )}
     </View>
