@@ -33,7 +33,7 @@ export default function DriverAccountScreen({ route, navigation }) {
   const [text, setText] = useState("");
   const [elapsedTime, setElapsedTime] = useState("00:00");
   const [currentPrice, setCurrentPrice] = useState(0);
-  const API_URL = "http://192.168.1.69:3000";
+  const API_URL = "http://172.20.10.2:3000";
 
   useEffect(() => {
     const init = async () => {

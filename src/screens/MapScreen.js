@@ -11,7 +11,7 @@ export default function MapScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [selectedRoute, setSelectedRoute] = useState(null);
 
-  const API_URL = "http://192.168.1.69:3000";
+  const API_URL = "http://172.20.10.2:3000";
 
   useEffect(() => {
     if (depart && destination) {

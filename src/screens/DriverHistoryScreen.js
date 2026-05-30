@@ -9,7 +9,7 @@ export default function DriverHistoryScreen({ navigation }) {
     const [rides, setRides] = useState([]);
     const [loading, setLoading] = useState(true);
     const [hasActiveRide, setHasActiveRide] = useState(false);
-    const API_URL = "http://192.168.1.69:3000";
+    const API_URL = "http://172.20.10.2:3000";
 
     useEffect(() => {
         fetchDriverRides();

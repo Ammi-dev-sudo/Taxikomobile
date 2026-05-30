@@ -13,7 +13,7 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('en_attente'); 
 
-  const API_URL = "http://192.168.1.69:3000";
+  const API_URL = "http://172.20.10.2:3000";
 
   useEffect(() => {
     fetchHistory();
